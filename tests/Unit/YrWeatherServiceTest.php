@@ -166,23 +166,6 @@ function fakeYrServiceWithNowcastOutOfCoverage(): YrWeatherService
     return new YrWeatherService('test-agent', 3600, $client, 300);
 }
 
-it('generates correct weather symbol URL', function () {
-    $url = $this->service->getSymbolUrl('clearsky_day');
-
-    expect($url)
-        ->toBeString()
-        ->toContain('api.met.no')
-        ->toContain('clearsky_day');
-});
-
-it('generates correct weather symbol URL with night variant', function () {
-    $url = $this->service->getSymbolUrl('partlycloudy_night');
-
-    expect($url)
-        ->toBeString()
-        ->toContain('partlycloudy_night');
-});
-
 it('calculates feels like temperature correctly for cold weather', function () {
     // This is a white-box test - we're testing the internal calculation
     // Create a reflection to test the private method
@@ -228,19 +211,6 @@ it('truncates coordinates to max 4 decimals per MET API TOS', function () {
     // If successful, the service should have truncated to 4 decimals
     // We can't directly test the truncation but we verify it doesn't throw errors
     expect($forecast)->toBeArray();
-});
-
-it('uses local weather symbols when available', function () {
-    // Check if the method prioritizes local files
-    $url = $this->service->getSymbolUrl('clearsky_day');
-
-    expect($url)
-        ->toBeString()
-        ->and(
-            str_contains($url, 'vendor/laravel-yr/symbols') ||
-            str_contains($url, 'data:image/svg+xml') ||
-            str_contains($url, 'api.met.no')
-        )->toBeTrue();
 });
 
 it('maps precipitation range, probability and duration for an hourly step', function () {

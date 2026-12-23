@@ -4,138 +4,129 @@
         <p class="forecast-coordinates">{{ $latitude }}°N, {{ $longitude }}°E</p>
     </div>
 
-    @if($getDailyForecast())
-        <div class="forecast-days-container">
-            @foreach($getDailyForecast() as $index => $day)
-                <div class="day-row" x-data="{ expanded: {{ $index === 0 ? 'true' : 'false' }} }">
-                    <div class="day-summary" @click="expanded = !expanded">
-                        <div class="day-info">
-                            <div class="day-name-large">
-                                {{ $day['date']->isToday() ? 'Today' : $day['date']->format('l') }}
-                            </div>
-                            <div class="day-date-small">
-                                {{ $day['date']->format('F j, Y') }}
-                            </div>
+    <div class="forecast-days-container">
+        @forelse($getDailyForecast() as $index => $day)
+            <details class="day-row"{{ $index === 0 ? ' open' : '' }}>
+                <summary class="day-summary">
+                    <div class="day-info">
+                        <div class="day-name-large">
+                            {{ $day['date']->isToday() ? 'Today' : $day['date']->format('l') }}
                         </div>
+                        <div class="day-date-small">
+                            {{ $day['date']->format('F j, Y') }}
+                        </div>
+                    </div>
 
-                        @if($day['symbol_code'])
-                            <div class="day-icon-col">
-                                <img
-                                    src="{{ $weatherService->getSymbolUrl($day['symbol_code']) }}"
-                                    alt="{{ $day['symbol_code'] }}"
-                                    class="day-icon"
-                                >
+                    <div class="day-icon-col">
+                        @if($url = $icon($day['symbol_code']))
+                            <img src="{{ $url }}" alt="{{ $day['symbol_code'] }}" class="day-icon">
+                        @endif
+                    </div>
+
+                    <div class="temp-range-large">
+                        <span class="temp-high-large {{ ($day['temp_high'] ?? 0) > 0 ? 'temp-warm' : 'temp-cold' }}">{{ $day['temp_high'] ?? 'N/A' }}°</span>
+                        <span class="temp-divider-large">/</span>
+                        <span class="temp-low-large {{ ($day['temp_low'] ?? 0) > 0 ? 'temp-warm' : 'temp-cold' }}">{{ $day['temp_low'] ?? 'N/A' }}°</span>
+                    </div>
+
+                    <div class="day-stats">
+                        @if($day['precipitation'] > 0)
+                            <div class="stat-item">
+                                <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
+                                    <path d="M6 0C6 0 3 3 3 6C3 7.657 4.343 9 6 9C7.657 9 9 7.657 9 6C9 3 6 0 6 0Z"/>
+                                </svg>
+                                <span>{{ $day['precipitation'] }}mm</span>
                             </div>
                         @endif
-
-                        <div class="temp-range-large">
-                            <span class="temp-high-large {{ ($day['temp_high'] ?? 0) > 0 ? 'temp-warm' : 'temp-cold' }}">{{ $day['temp_high'] ?? 'N/A' }}°</span>
-                            <span class="temp-divider-large">/</span>
-                            <span class="temp-low-large {{ ($day['temp_low'] ?? 0) > 0 ? 'temp-warm' : 'temp-cold' }}">{{ $day['temp_low'] ?? 'N/A' }}°</span>
-                        </div>
-
-                        <div class="day-stats">
-                            @if($day['precipitation'] > 0)
-                                <div class="stat-item">
-                                    <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
-                                        <path d="M6 0C6 0 3 3 3 6C3 7.657 4.343 9 6 9C7.657 9 9 7.657 9 6C9 3 6 0 6 0Z"/>
-                                    </svg>
-                                    <span>{{ $day['precipitation'] }}mm</span>
-                                </div>
-                            @endif
-                            @if($day['wind_speed_avg'])
-                                <div class="stat-item">
-                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/>
-                                    </svg>
-                                    <span>{{ $day['wind_speed_avg'] }}m/s</span>
-                                </div>
-                            @endif
-                        </div>
-
-                        <div class="expand-icon" :class="{ 'rotated': expanded }">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <polyline points="6 9 12 15 18 9"/>
-                            </svg>
-                        </div>
+                        @if($day['wind_speed_avg'])
+                            <div class="stat-item">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/>
+                                </svg>
+                                <span>{{ $day['wind_speed_avg'] }}m/s</span>
+                            </div>
+                        @endif
                     </div>
 
-                    <div class="timeseries-container" x-show="expanded" x-collapse>
-                        <div class="timeseries-list">
-                            @foreach($day['timeseries'] as $hour)
-                                <div class="hour-row">
-                                    <div class="hour-time-col">{{ $hour['time']->format('H:i') }}</div>
+                    <div class="expand-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="6 9 12 15 18 9"/>
+                        </svg>
+                    </div>
+                </summary>
 
-                                    <div class="hour-icon-col">
-                                        @if($hour['symbol_code'])
-                                            <img
-                                                src="{{ $weatherService->getSymbolUrl($hour['symbol_code']) }}"
-                                                alt="{{ $hour['symbol_code'] }}"
-                                                class="hour-icon-small"
-                                            >
-                                        @endif
-                                    </div>
+                <div class="timeseries-container">
+                    <div class="timeseries-list">
+                        @foreach($day['timeseries'] as $hour)
+                            <div class="hour-row">
+                                <div class="hour-time-col">{{ $hour['time']->format('H:i') }}</div>
 
-                                    <div class="hour-temp-col">
-                                        <span class="temp-value {{ ($hour['temperature'] ?? 0) > 0 ? 'temp-warm' : 'temp-cold' }}">{{ $hour['temperature'] !== null ? round($hour['temperature'], 1) . '°' : 'N/A' }}</span>
-                                    </div>
-
-                                    @if($hour['feels_like'] !== null && $hour['feels_like'] != $hour['temperature'])
-                                        <div class="hour-feels-col">
-                                            <span class="feels-value {{ ($hour['feels_like'] ?? 0) > 0 ? 'temp-warm' : 'temp-cold' }}">feels {{ round($hour['feels_like'], 1) }}°</span>
-                                        </div>
-                                    @else
-                                        <div class="hour-feels-col"></div>
-                                    @endif
-
-                                    @if($hour['precipitation_amount'] > 0)
-                                        <div class="hour-rain-col">
-                                            <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
-                                                <path d="M6 0C6 0 3 3 3 6C3 7.657 4.343 9 6 9C7.657 9 9 7.657 9 6C9 3 6 0 6 0Z"/>
-                                            </svg>
-                                            <span>{{ $hour['precipitation_amount'] }}mm</span>
-                                        </div>
-                                    @else
-                                        <div class="hour-rain-col"></div>
-                                    @endif
-
-                                    @if($hour['wind_speed'] !== null)
-                                        <div class="hour-wind-col">
-                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                                <path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2"/>
-                                            </svg>
-                                            <span>{{ round($hour['wind_speed'], 1) }}m/s</span>
-                                        </div>
-                                    @else
-                                        <div class="hour-wind-col"></div>
-                                    @endif
-
-                                    @if($hour['humidity'] !== null)
-                                        <div class="hour-humidity-col">
-                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
-                                            </svg>
-                                            <span>{{ round($hour['humidity']) }}%</span>
-                                        </div>
-                                    @else
-                                        <div class="hour-humidity-col"></div>
+                                <div class="hour-icon-col">
+                                    @if($url = $icon($hour['symbol_code']))
+                                        <img src="{{ $url }}" alt="{{ $hour['symbol_code'] }}" class="hour-icon-small">
                                     @endif
                                 </div>
-                            @endforeach
-                        </div>
+
+                                <div class="hour-temp-col">
+                                    <span class="temp-value {{ ($hour['temperature'] ?? 0) > 0 ? 'temp-warm' : 'temp-cold' }}">{{ $hour['temperature'] !== null ? round($hour['temperature'], 1) . '°' : 'N/A' }}</span>
+                                </div>
+
+                                @if($hour['feels_like'] !== null && $hour['feels_like'] != $hour['temperature'])
+                                    <div class="hour-feels-col">
+                                        <span class="feels-value {{ ($hour['feels_like'] ?? 0) > 0 ? 'temp-warm' : 'temp-cold' }}">feels {{ round($hour['feels_like'], 1) }}°</span>
+                                    </div>
+                                @else
+                                    <div class="hour-feels-col"></div>
+                                @endif
+
+                                @if($hour['precipitation_amount'] > 0)
+                                    <div class="hour-rain-col">
+                                        <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
+                                            <path d="M6 0C6 0 3 3 3 6C3 7.657 4.343 9 6 9C7.657 9 9 7.657 9 6C9 3 6 0 6 0Z"/>
+                                        </svg>
+                                        <span>{{ $hour['precipitation_amount'] }}mm</span>
+                                    </div>
+                                @else
+                                    <div class="hour-rain-col"></div>
+                                @endif
+
+                                @if($hour['wind_speed'] !== null)
+                                    <div class="hour-wind-col">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2"/>
+                                        </svg>
+                                        <span>{{ round($hour['wind_speed'], 1) }}m/s</span>
+                                    </div>
+                                @else
+                                    <div class="hour-wind-col"></div>
+                                @endif
+
+                                @if($hour['humidity'] !== null)
+                                    <div class="hour-humidity-col">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+                                        </svg>
+                                        <span>{{ round($hour['humidity']) }}%</span>
+                                    </div>
+                                @else
+                                    <div class="hour-humidity-col"></div>
+                                @endif
+                            </div>
+                        @endforeach
                     </div>
                 </div>
-            @endforeach
-        </div>
-    @else
-        <div class="forecast-error-purple">
-            <p>Unable to load forecast data</p>
-        </div>
-    @endif
+            </details>
+        @empty
+            <div class="forecast-error-purple">
+                <p>Unable to load forecast data</p>
+            </div>
+        @endforelse
+    </div>
+
+    <p class="yr-attribution">Data from <a href="https://www.met.no/" target="_blank" rel="noopener">The Norwegian Meteorological Institute (MET Norway)</a></p>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
-
+@once
 <style>
     .yr-forecast-card-purple {
         background: linear-gradient(135deg,
@@ -185,6 +176,17 @@
         letter-spacing: -0.02em;
     }
 
+    .yr-forecast-card-purple .yr-attribution {
+        margin: 0;
+        text-align: center;
+        font-size: 0.75rem;
+        color: rgba(255, 255, 255, 0.5);
+    }
+
+    .yr-forecast-card-purple .yr-attribution a {
+        color: rgba(255, 255, 255, 0.7);
+    }
+
     .forecast-coordinates {
         margin: 0;
         font-size: 0.7rem;
@@ -229,6 +231,16 @@
         padding: 1.25rem 1.5rem;
         cursor: pointer;
         transition: all 0.2s ease;
+        list-style: none;
+    }
+
+    .day-summary::-webkit-details-marker {
+        display: none;
+    }
+
+    .day-summary:focus-visible {
+        outline: 2px solid rgba(167, 139, 250, 0.9);
+        outline-offset: -2px;
     }
 
     .day-summary:hover {
@@ -338,7 +350,7 @@
         opacity: 0.7;
     }
 
-    .expand-icon.rotated {
+    .day-row[open] .expand-icon {
         transform: rotate(180deg);
     }
 
@@ -779,3 +791,4 @@
         }
     }
 </style>
+@endonce

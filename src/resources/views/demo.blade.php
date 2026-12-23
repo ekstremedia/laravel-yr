@@ -208,6 +208,8 @@
         }
 
         .mode-btn {
+            position: relative;
+            text-align: center;
             flex: 1;
             padding: 0.75rem 1.5rem;
             border: none;
@@ -225,7 +227,22 @@
             background: rgba(255, 255, 255, 0.05);
         }
 
-        .mode-btn.active {
+        .mode-btn input {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .mode-btn:has(input:focus-visible) {
+            outline: 2px solid rgba(167, 139, 250, 0.9);
+        }
+
+        .location-search:has(#mode-location:checked) .search-by-coordinates,
+        .location-search:has(#mode-coordinates:checked) .search-by-location {
+            display: none;
+        }
+
+        .mode-btn:has(input:checked) {
             background: linear-gradient(135deg, rgba(139, 92, 246, 0.4), rgba(124, 58, 237, 0.3));
             color: white;
             box-shadow: 0 4px 16px rgba(139, 92, 246, 0.3);
@@ -504,22 +521,25 @@
         <div class="location-search">
             <h2 class="search-title">Change Location</h2>
 
-            <form method="GET" action="{{ route('yr.demo') }}" class="search-form" x-data="{ mode: 'location' }">
-                <div class="search-mode-toggle">
-                    <button type="button" @click="mode = 'location'" :class="{ 'active': mode === 'location' }" class="mode-btn">
-                        Search by Location
-                    </button>
-                    <button type="button" @click="mode = 'coordinates'" :class="{ 'active': mode === 'coordinates' }" class="mode-btn">
-                        Manual Coordinates
-                    </button>
-                </div>
+            @php($mode = request()->has('latitude') ? 'coordinates' : 'location')
+            <div class="search-mode-toggle">
+                <label class="mode-btn">
+                    <input type="radio" name="mode" id="mode-location" value="location"{{ $mode === 'location' ? ' checked' : '' }}>
+                    Search by Location
+                </label>
+                <label class="mode-btn">
+                    <input type="radio" name="mode" id="mode-coordinates" value="coordinates"{{ $mode === 'coordinates' ? ' checked' : '' }}>
+                    Manual Coordinates
+                </label>
+            </div>
 
-                <div x-show="mode === 'location'" class="search-inputs">
+            <form method="GET" action="{{ route('yr.demo') }}" class="search-form">
+                <div class="search-inputs search-by-location">
                     <input type="text" name="location" placeholder="e.g., Oslo, Norway or Paris, France" class="search-input" value="{{ request('location') }}">
                     <button type="submit" class="search-button">Search Location</button>
                 </div>
 
-                <div x-show="mode === 'coordinates'" class="search-inputs">
+                <div class="search-inputs search-by-coordinates">
                     <div class="coordinate-inputs">
                         <input type="number" step="0.0001" name="latitude" placeholder="Latitude" class="coord-input" value="{{ request('latitude') }}">
                         <input type="number" step="0.0001" name="longitude" placeholder="Longitude" class="coord-input" value="{{ request('longitude') }}">
@@ -571,11 +591,10 @@
         </div>
 
         <div class="disable-note">
-            <strong>Want to disable this demo route?</strong>
-            <p>Add <code>YR_DEMO_ROUTE=false</code> to your .env file</p>
+            <strong>This demo page is on.</strong>
+            <p>Set <code>YR_DEMO_ROUTE=false</code>, or remove it, before production: the page is public and has no rate limit.</p>
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
 </body>
 </html>

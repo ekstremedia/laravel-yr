@@ -38,7 +38,7 @@
                 </svg>
                 <div class="time-info">
                     <span class="time-label">Sunrise</span>
-                    <span class="time-value">{{ \Carbon\Carbon::parse($sunData['sunrise']['time'])->format('H:i') }}</span>
+                    <span class="time-value">{{ $clock($sunData['sunrise']['time']) }}</span>
                     <span class="azimuth">{{ round($sunData['sunrise']['azimuth'], 1) }}°</span>
                 </div>
             </div>
@@ -58,7 +58,7 @@
                 </svg>
                 <div class="time-info">
                     <span class="time-label">Sunset</span>
-                    <span class="time-value">{{ \Carbon\Carbon::parse($sunData['sunset']['time'])->format('H:i') }}</span>
+                    <span class="time-value">{{ $clock($sunData['sunset']['time']) }}</span>
                     <span class="azimuth">{{ round($sunData['sunset']['azimuth'], 1) }}°</span>
                 </div>
             </div>
@@ -87,7 +87,7 @@
                 </svg>
                 <div class="detail-info">
                     <span class="detail-label">Solar Noon</span>
-                    <span class="detail-value">{{ \Carbon\Carbon::parse($sunData['solar_noon']['time'])->format('H:i') }}</span>
+                    <span class="detail-value">{{ $clock($sunData['solar_noon']['time']) }}</span>
                     <span class="detail-sub">{{ round($sunData['solar_noon']['elevation'], 1) }}° elevation</span>
                 </div>
             </div>
@@ -102,7 +102,8 @@
     </div>
 </div>
 
-<style scoped>
+@once
+<style>
 .sunrise-card {
     background: linear-gradient(135deg, rgba(30, 27, 75, 0.85) 0%, rgba(46, 20, 55, 0.85) 100%);
     backdrop-filter: blur(10px);
@@ -335,12 +336,14 @@
     }
 }
 </style>
+@endonce
 @else
 <div class="sunrise-card-error">
     <p>Unable to load sunrise data. Please try again later.</p>
 </div>
 
-<style scoped>
+@once
+<style>
 .sunrise-card-error {
     background: rgba(239, 68, 68, 0.1);
     border: 1px solid rgba(239, 68, 68, 0.3);
@@ -355,4 +358,5 @@
     margin: 0;
 }
 </style>
+@endonce
 @endif

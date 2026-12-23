@@ -1,28 +1,18 @@
 <?php
 
 use Ekstremedia\LaravelYr\Services\MoonService;
+use Ekstremedia\LaravelYr\Tests\Support\FakeApis;
+use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
+    FakeApis::sunrise();
     $this->service = new MoonService;
 });
 
-it('can be instantiated', function () {
-    expect($this->service)->toBeInstanceOf(MoonService::class);
-});
+it('asks MET with at most 4 decimals', function () {
+    expect($this->service->getMoonData(59.91398765, 10.75223456))->toHaveKeys(['moonrise', 'moonset', 'moon_phase', 'phase_name']);
 
-it('truncates coordinates to 4 decimals', function () {
-    // Moon data should accept coordinates with many decimals
-    // and truncate them to 4 decimals as required by MET.no
-    $data = $this->service->getMoonData(59.91398765, 10.75223456);
-
-    // If data is fetched, coordinates should be truncated
-    if ($data) {
-        expect($data)->toBeArray();
-        // The service truncates internally, so we just verify data structure
-        expect($data)->toHaveKeys(['moonrise', 'moonset', 'moon_phase', 'phase_name']);
-    }
-
-    expect(true)->toBeTrue();
+    Http::assertSent(fn ($request) => $request['lat'] == '59.914' && $request['lon'] == '10.7522');
 });
 
 it('gets correct moon phase name for new moon', function () {

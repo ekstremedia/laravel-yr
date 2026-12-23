@@ -2,18 +2,19 @@
 
 namespace Ekstremedia\LaravelYr\Services;
 
-use Carbon\Carbon;
+use Ekstremedia\LaravelYr\Exceptions\MissingUserAgentException;
+use Ekstremedia\LaravelYr\Support\MetCache;
 use Ekstremedia\LaravelYr\Support\UserAgent;
 use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\GuzzleException;
-use Illuminate\Support\Facades\Cache;
+use Psr\Http\Message\ResponseInterface;
 
 class YrWeatherService
 {
     private ClientInterface $client;
 
-    private string $userAgent;
+    private ?string $userAgent;
 
     private int $cacheTtl;
 
@@ -22,13 +23,6 @@ class YrWeatherService
     private const API_BASE_URL = 'https://api.met.no/weatherapi/locationforecast/2.0/';
 
     private const NOWCAST_API_URL = 'https://api.met.no/weatherapi/nowcast/2.0/complete';
-
-    /**
-     * How long the last good answer is kept for revalidation after it has expired: long enough
-     * to cover any sensible polling interval, short enough that an abandoned location does not
-     * stay in the cache for good.
-     */
-    private const STALE_TTL = 86400;
 
     /**
      * @param  ClientInterface|null  $client  Inject a client (e.g. Guzzle MockHandler-backed) for
@@ -40,29 +34,27 @@ class YrWeatherService
      */
     public function __construct(?string $userAgent, int $cacheTtl = 3600, ?ClientInterface $client = null, int $nowcastCacheTtl = 300)
     {
-        $this->userAgent = UserAgent::ensure($userAgent);
+        $this->userAgent = $userAgent;
         $this->cacheTtl = $cacheTtl;
         $this->nowcastCacheTtl = $nowcastCacheTtl;
-        $this->client = $client ?? new Client([
-            'base_uri' => self::API_BASE_URL,
-            'headers' => [
-                'User-Agent' => $this->userAgent,
-            ],
-        ]);
+        $this->client = $client ?? new Client(['base_uri' => self::API_BASE_URL]);
     }
 
     /**
      * Get weather forecast for given coordinates
      *
      * The answer is cached until the Expires time MET sends with it (or `cache_ttl` when MET
-     * sends none), and revalidated with If-Modified-Since once it has expired; see
-     * cachedRequest().
+     * sends none), and revalidated with If-Modified-Since once it has expired; see MetCache.
      *
      * @param  int|null  $altitude  Altitude in meters (optional but recommended)
      * @param  bool  $complete  Use complete endpoint with all data (default: false for compact)
+     *
+     * @throws MissingUserAgentException
      */
     public function getForecast(float $latitude, float $longitude, ?int $altitude = null, bool $complete = false): ?array
     {
+        $userAgent = UserAgent::ensure($this->userAgent);
+
         // Truncate coordinates to max 4 decimals per MET API TOS
         $latitude = round($latitude, 4);
         $longitude = round($longitude, 4);
@@ -79,11 +71,10 @@ class YrWeatherService
         }
 
         try {
-            return $this->cachedRequest(
+            return MetCache::remember(
                 $cacheKey,
-                $complete ? 'complete' : 'compact',
-                $query,
                 $this->cacheTtl,
+                fn (array $headers) => $this->request($complete ? 'complete' : 'compact', $query, ['User-Agent' => $userAgent] + $headers),
                 fn (array $data): array => $this->formatWeatherData($data),
             );
         } catch (GuzzleException|\JsonException $e) {
@@ -112,25 +103,28 @@ class YrWeatherService
      * Get a MET Nowcast 2.0 short-range precipitation forecast, used for the "next couple of
      * hours" radar-style nowcast box. Coverage is the Nordic countries only (Norway, Sweden,
      * Finland, Denmark); MET responds with a 422 "Outsidegeographicarea" error outside that
-     * area. This never throws - any HTTP/decode failure, and any out-of-coverage response,
-     * results in null so a caller can fall back to the regular forecast without a try/catch.
+     * area. No HTTP or decode failure, and no out-of-coverage response, is thrown: they result in
+     * null so that a caller can fall back to the regular forecast without a try/catch.
      * Cached like getForecast(), with `nowcast_cache_ttl` as the fallback when MET sends no
      * Expires.
+     *
+     * @throws MissingUserAgentException
      */
     public function getNowcast(float $latitude, float $longitude): ?array
     {
+        $userAgent = UserAgent::ensure($this->userAgent);
+
         // Truncate coordinates to max 4 decimals per MET API TOS
         $latitude = round($latitude, 4);
         $longitude = round($longitude, 4);
 
         try {
             // Absolute URL: overrides the client's locationforecast base_uri while still
-            // reusing its User-Agent header and any test-injected handler/mock.
-            return $this->cachedRequest(
+            // reusing any test-injected handler/mock.
+            return MetCache::remember(
                 "yr_nowcast_{$latitude}_{$longitude}",
-                self::NOWCAST_API_URL,
-                ['lat' => $latitude, 'lon' => $longitude],
                 $this->nowcastCacheTtl,
+                fn (array $headers) => $this->request(self::NOWCAST_API_URL, ['lat' => $latitude, 'lon' => $longitude], ['User-Agent' => $userAgent] + $headers),
                 fn (array $data): array => $this->formatNowcastData($data),
             );
         } catch (\Throwable $e) {
@@ -143,84 +137,14 @@ class YrWeatherService
     }
 
     /**
-     * Fetch a MET endpoint through the cache, the way MET's terms of service ask for: serve
-     * the answer until its Expires time, then send If-Modified-Since and reuse the body on a
-     * 304 Not Modified.
-     *
-     * Two cache entries per request. The fresh entry holds the formatted answer until Expires
-     * (or $fallbackTtl when MET sends no Expires header); while it exists MET is not asked at
-     * all. The stale entry holds the same answer and its Last-Modified for a day, outliving the
-     * fresh one, so an expired answer can be revalidated and a 304 answered from it. A failed
-     * request is never cached, so the next call tries again.
-     *
-     * (Until 1.2.0 this was a Cache::remember() whose own put after the callback replaced the
-     * Expires TTL with `cache_ttl`, and a 304 was answered from the entry that had just missed,
-     * which returned null.)
-     *
      * @param  array<string, mixed>  $query
-     * @param  callable(array<string, mixed>): array<string, mixed>  $format
+     * @param  array<string, string>  $headers
      *
-     * @throws GuzzleException|\JsonException
+     * @throws GuzzleException
      */
-    private function cachedRequest(string $cacheKey, string $uri, array $query, int $fallbackTtl, callable $format): ?array
+    private function request(string $uri, array $query, array $headers): ResponseInterface
     {
-        $fresh = Cache::get($cacheKey);
-
-        if (is_array($fresh)) {
-            return $fresh;
-        }
-
-        $staleKey = "{$cacheKey}_stale";
-        $stale = Cache::get($staleKey);
-        $hasStale = is_array($stale) && array_key_exists('data', $stale);
-
-        $options = ['query' => $query];
-
-        if ($hasStale && ! empty($stale['last_modified'])) {
-            $options['headers'] = ['If-Modified-Since' => $stale['last_modified']];
-        }
-
-        $response = $this->client->get($uri, $options);
-
-        if ($response->getStatusCode() === 304) {
-            if (! $hasStale) {
-                // MET only answers 304 to a conditional request, which is only sent with a stale
-                // copy; without one there is nothing to serve.
-                return null;
-            }
-
-            $data = $stale['data'];
-            $lastModified = $response->getHeader('Last-Modified')[0] ?? $stale['last_modified'] ?? null;
-        } else {
-            $data = $format(json_decode($response->getBody()->getContents(), true, 512, JSON_THROW_ON_ERROR));
-            $lastModified = $response->getHeader('Last-Modified')[0] ?? null;
-        }
-
-        Cache::put($cacheKey, $data, $this->ttlUntilExpires($response->getHeader('Expires')[0] ?? null, $fallbackTtl));
-        Cache::put($staleKey, ['data' => $data, 'last_modified' => $lastModified], self::STALE_TTL);
-
-        return $data;
-    }
-
-    /**
-     * Seconds until MET's Expires time, at least 60 so a past or clock-skewed Expires does not
-     * send a request on every call; the fallback when the header is missing or unreadable.
-     */
-    private function ttlUntilExpires(?string $expiresHeader, int $fallbackTtl): int
-    {
-        if ($expiresHeader === null || $expiresHeader === '') {
-            return $fallbackTtl;
-        }
-
-        try {
-            $expiresAt = Carbon::parse($expiresHeader);
-        } catch (\Throwable) {
-            return $fallbackTtl;
-        }
-
-        // Timestamps, not diffInSeconds(): Carbon 2 (Laravel 10) returns an absolute difference,
-        // which would keep a past Expires for as long as it lies behind.
-        return max(60, $expiresAt->getTimestamp() - now()->getTimestamp());
+        return $this->client->request('GET', $uri, ['query' => $query, 'headers' => $headers]);
     }
 
     /**
@@ -367,26 +291,25 @@ class YrWeatherService
     }
 
     /**
-     * Get weather symbol URL (local SVG or fallback to met.no)
+     * The icon for a MET symbol code: the published file when there is one (vendor:publish
+     * --tag=yr-symbols), else the package's own file inlined as a data URI. Null when there is no
+     * icon for the code.
      */
-    public function getSymbolUrl(string $symbolCode): string
+    public function getSymbolUrl(string $symbolCode): ?string
     {
-        // Check if local symbol exists in published public directory
-        $publicPath = public_path("vendor/laravel-yr/symbols/{$symbolCode}.svg");
-        if (file_exists($publicPath)) {
-            return asset("vendor/laravel-yr/symbols/{$symbolCode}.svg");
+        // The code becomes a file name, so only the shape of MET's codes is accepted.
+        if (preg_match('/^[a-z]+(_[a-z]+)?$/', $symbolCode) !== 1) {
+            return null;
         }
 
-        // Check if symbol exists in package resources (for development)
-        $packagePath = __DIR__."/resources/symbols/{$symbolCode}.svg";
-        if (file_exists($packagePath)) {
-            // Return data URI for package symbols when not published
-            $svg = file_get_contents($packagePath);
+        $published = "vendor/laravel-yr/symbols/{$symbolCode}.svg";
 
-            return 'data:image/svg+xml;base64,'.base64_encode($svg);
+        if (is_file(public_path($published))) {
+            return asset($published);
         }
 
-        // Fallback to MET.no API
-        return "https://api.met.no/weatherapi/weathericon/2.0/?symbol={$symbolCode}&content_type=image/svg+xml";
+        $bundled = __DIR__."/../resources/symbols/{$symbolCode}.svg";
+
+        return is_file($bundled) ? 'data:image/svg+xml;base64,'.base64_encode(file_get_contents($bundled)) : null;
     }
 }
