@@ -81,11 +81,11 @@ All services are registered as singletons in `YrServiceProvider.php` and injecte
 - Comprehensive validation for lat/lon ranges
 
 **API Routes** (`routes/api.php`)
-- Automatically registered by package (no manual setup needed)
+- Off by default: they are public and have no rate limit. Registered by the package when switched on
 - Routes: `/api/weather/current` and `/api/weather/forecast` (defaults, fully configurable)
 - Named routes: `yr.api.current` and `yr.api.forecast`
 - **Fully Configurable**:
-  - Enable/disable: `YR_API_ROUTES=false`
+  - Enable: `YR_API_ROUTES=true`
   - Custom prefix: `YR_API_ROUTE_PREFIX=weather` (changes `/api/weather/*` to `/weather/*`)
   - Custom endpoints: `YR_API_CURRENT_ENDPOINT=now` and `YR_API_FORECAST_ENDPOINT=predictions`
   - Example: With `YR_API_ROUTE_PREFIX=api/yr`, `YR_API_CURRENT_ENDPOINT=now`, routes become `/api/yr/now`
@@ -104,7 +104,7 @@ Both components:
 - Temperature-based color coding (warm/cold gradients)
 
 **Demo Page** (`routes/web.php` → `src/resources/views/demo.blade.php`)
-- Route: `/yr` (configurable via `YR_DEMO_ROUTE` env)
+- Route: `/yr`, off by default (`YR_DEMO_ROUTE=true` turns it on)
 - Interactive form with two modes: location search or manual coordinates
 - Uses Alpine.js for UI interactivity
 - Query parameters: `?location=Oslo,Norway` or `?latitude=X&longitude=Y&location_name=Name`
@@ -112,10 +112,10 @@ Both components:
 
 ### Configuration
 **Config file:** `config/yr.php`
-- `user_agent` - Required by MET Norway (must include contact info)
+- `user_agent` - Required by MET Norway (name and contact). No default; `Support\UserAgent` refuses a blank value or the old placeholders
 - `cache_ttl` - Cache duration when MET sends no `Expires` header (default: 3600s); otherwise answers are cached until `Expires`
-- `enable_demo_route` - Toggle demo page on/off (default: true)
-- `enable_api_routes` - Toggle API routes on/off (default: true)
+- `enable_demo_route` - Toggle demo page on/off (default: false)
+- `enable_api_routes` - Toggle API routes on/off (default: false)
 - `api_route_prefix` - Route prefix for API endpoints (default: `api/weather`)
 - `api_current_endpoint` - Endpoint name for current weather (default: `current`)
 - `api_forecast_endpoint` - Endpoint name for forecast (default: `forecast`)
@@ -124,8 +124,8 @@ Both components:
 ```env
 YR_USER_AGENT="YourApp/1.0 (your.email@example.com)"
 YR_CACHE_TTL=3600
-YR_DEMO_ROUTE=true
-YR_API_ROUTES=true
+YR_DEMO_ROUTE=false
+YR_API_ROUTES=false
 YR_API_ROUTE_PREFIX=api/weather
 YR_API_CURRENT_ENDPOINT=current
 YR_API_FORECAST_ENDPOINT=forecast
@@ -244,7 +244,7 @@ console.log(data.current.temperature);
 
 ## Common Pitfalls
 
-1. **Missing User-Agent:** The package will fail if `YR_USER_AGENT` is not set. Always configure this in `.env`.
+1. **Missing User-Agent:** Every service throws `MissingUserAgentException` if `YR_USER_AGENT` is not set or holds an example address. The application still boots.
 
 2. **View Cache Issues:** After modifying Blade components, run `php artisan view:clear` in the host Laravel app, not the package directory.
 

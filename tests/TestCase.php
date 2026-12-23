@@ -2,21 +2,11 @@
 
 namespace Ekstremedia\LaravelYr\Tests;
 
-use Ekstremedia\LaravelYr\YrServiceProvider;
-use Orchestra\Testbench\TestCase as Orchestra;
-
-class TestCase extends Orchestra
+class TestCase extends BareTestCase
 {
     protected function setUp(): void
     {
         parent::setUp();
-    }
-
-    protected function getPackageProviders($app): array
-    {
-        return [
-            YrServiceProvider::class,
-        ];
     }
 
     protected function getEnvironmentSetUp($app): void
@@ -24,5 +14,9 @@ class TestCase extends Orchestra
         config()->set('yr.user_agent', 'LaravelYrTestSuite/1.0 (test@example.com)');
         config()->set('yr.cache_ttl', 3600);
         config()->set('cache.default', 'array');
+
+        // Both are off by default; routes are registered at boot, so switch them on here.
+        config()->set('yr.enable_api_routes', true);
+        config()->set('yr.enable_demo_route', true);
     }
 }

@@ -79,12 +79,12 @@ class YrServiceProvider extends ServiceProvider
         ]);
 
         // Register API routes if enabled
-        if (config('yr.enable_api_routes', true)) {
+        if (config('yr.enable_api_routes', false)) {
             $this->loadRoutesFrom(__DIR__.'/../routes/api.php');
         }
 
         // Register demo route if enabled
-        if (config('yr.enable_demo_route', true)) {
+        if (config('yr.enable_demo_route', false)) {
             $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
         }
     }

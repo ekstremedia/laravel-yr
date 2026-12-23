@@ -35,7 +35,7 @@ A production-ready Laravel package for integrating weather data from MET Norway 
     - Enable/disable entirely via `YR_API_ROUTES`
     - Customize route prefix via `YR_API_ROUTE_PREFIX` (default: `api/weather`)
     - Customize endpoint names via `YR_API_CURRENT_ENDPOINT` and `YR_API_FORECAST_ENDPOINT`
-  - Automatically registered by package (no manual route setup needed)
+  - Off by default; registered by the package when `YR_API_ROUTES=true`
   - Named routes: `yr.api.current` and `yr.api.forecast`
 
 **API Examples:**

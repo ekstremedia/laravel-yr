@@ -6,14 +6,16 @@ return [
     | User Agent
     |--------------------------------------------------------------------------
     |
-    | The User-Agent string to identify your application to the MET API.
-    | According to MET's terms of service, this should include your app name
-    | and contact information.
+    | Sent to MET Norway, and to OpenStreetMap's Nominatim when an address is
+    | looked up. Give your application's name and a way to reach you: its
+    | website or an email address of your own. MET bans made-up identification,
+    | so there is no default, and the package refuses to run without one.
     |
-    | Example: "MyWeatherApp/1.0 (your.email@example.com)"
+    | Example: "MyWeatherApp/1.0 (your.email@example.com)", with your own name
+    | and address. The example itself is refused.
     |
     */
-    'user_agent' => env('YR_USER_AGENT', 'LaravelYr/1.0 (contact@example.com)'),
+    'user_agent' => env('YR_USER_AGENT'),
 
     /*
     |--------------------------------------------------------------------------
@@ -48,10 +50,11 @@ return [
     |--------------------------------------------------------------------------
     |
     | Enable the /yr demo route to see an example weather display.
-    | Set to true to enable, false to disable.
+    | Off by default: the page is public and has no rate limit, so anyone who
+    | reaches it can send requests to MET and Nominatim as your application.
     |
     */
-    'enable_demo_route' => env('YR_DEMO_ROUTE', true),
+    'enable_demo_route' => env('YR_DEMO_ROUTE', false),
 
     /*
     |--------------------------------------------------------------------------
@@ -59,10 +62,11 @@ return [
     |--------------------------------------------------------------------------
     |
     | Enable the API routes for weather data.
-    | Set to true to enable, false to disable.
+    | Off by default: the routes are public and have no rate limit. To protect
+    | them, leave this off and register the controller in your own routes.
     |
     */
-    'enable_api_routes' => env('YR_API_ROUTES', true),
+    'enable_api_routes' => env('YR_API_ROUTES', false),
 
     /*
     |--------------------------------------------------------------------------

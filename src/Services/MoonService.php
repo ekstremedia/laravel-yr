@@ -2,6 +2,7 @@
 
 namespace Ekstremedia\LaravelYr\Services;
 
+use Ekstremedia\LaravelYr\Support\UserAgent;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
@@ -15,7 +16,7 @@ class MoonService
 
     public function __construct()
     {
-        $this->userAgent = config('yr.user_agent', 'Laravel-Yr/1.0 (contact@example.com)');
+        $this->userAgent = UserAgent::ensure(config('yr.user_agent'));
         $this->cacheTtl = config('yr.cache_ttl', 3600);
     }
 

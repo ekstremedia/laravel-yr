@@ -54,7 +54,7 @@ Tests that verify:
 
 ### 4. **ApiRoutesConfigTest.php**
 Tests that verify:
-- ✅ API routes are enabled by default
+- ✅ API routes are registered when enabled (off by default, see `tests/Defaults/DefaultsTest.php`)
 - ✅ API routes can be disabled via config
 - ✅ API current endpoint is accessible when enabled
 - ✅ API forecast endpoint is accessible when enabled

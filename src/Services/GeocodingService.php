@@ -2,6 +2,7 @@
 
 namespace Ekstremedia\LaravelYr\Services;
 
+use Ekstremedia\LaravelYr\Support\UserAgent;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Support\Facades\Cache;
@@ -14,9 +15,9 @@ class GeocodingService
 
     private const NOMINATIM_URL = 'https://nominatim.openstreetmap.org';
 
-    public function __construct(string $userAgent)
+    public function __construct(?string $userAgent)
     {
-        $this->userAgent = $userAgent;
+        $this->userAgent = UserAgent::ensure($userAgent);
         $this->client = new Client([
             'base_uri' => self::NOMINATIM_URL,
             'headers' => [

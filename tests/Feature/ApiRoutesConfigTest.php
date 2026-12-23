@@ -36,7 +36,7 @@ function fakeYrWeatherService(): void
     app()->instance(YrWeatherService::class, new YrWeatherService('test-agent', 3600, $client));
 }
 
-it('api routes are enabled by default', function () {
+it('api routes are registered when enabled', function () {
     config(['yr.enable_api_routes' => true]);
 
     $response = $this->get('/api/weather/current?lat=60&lon=10');

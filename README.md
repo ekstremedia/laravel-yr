@@ -20,13 +20,24 @@ Add your details to `.env`:
 YR_USER_AGENT="YourApp/1.0 (your.email@example.com)"
 ```
 
-> **Note:** MET Norway requires you to identify your app with contact info.
+> **Required.** Use your application's name and a way to reach you: its website or an email address of your own. MET Norway asks every application to identify itself and bans made-up identification, so there is no default. Until `YR_USER_AGENT` is set, or while it holds the example address above, the package throws `MissingUserAgentException`.
+
+## Upgrading from 1.2
+
+- `YR_USER_AGENT` is now required. The old placeholder is refused, also when your `.env` or a published `config/yr.php` still holds it.
+- The API routes and the `/yr` demo page are now off unless `YR_API_ROUTES` or `YR_DEMO_ROUTE` is `true`. A `config/yr.php` you published earlier keeps its own defaults (`true`): set the two variables, or publish the file again with `--force`.
 
 ## Quick Start
 
 ### See it in action
 
-Visit the interactive demo page:
+The interactive demo page is off by default. Turn it on in `.env`:
+
+```env
+YR_DEMO_ROUTE=true
+```
+
+Anyone who can reach it can send requests to MET Norway and Nominatim as your application, so keep it to local development. Then visit:
 
 ```
 http://yourapp.test/yr
@@ -48,10 +59,7 @@ http://yourapp.test/yr?location=Tokyo,Japan
 http://yourapp.test/yr?latitude=59.9139&longitude=10.7522&location_name=Oslo
 ```
 
-To disable the demo route, add to your `.env`:
-```env
-YR_DEMO_ROUTE=false
-```
+The requests below need the [API routes](#using-api-routes), which are off by default.
 
 ### Get weather by coordinates
 
@@ -138,7 +146,11 @@ $moon = $helper->getMoonByCoordinates(60.39, 5.32, date: '2025-12-25', offset: 1
 
 ### Using API Routes
 
-The package automatically registers API routes (fully configurable):
+The package can register API routes (fully configurable). They are off by default:
+
+```env
+YR_API_ROUTES=true
+```
 
 ```
 GET /api/weather/current?lat=59.9139&lon=10.7522
@@ -146,10 +158,19 @@ GET /api/weather/current?address=Oslo,Norway
 GET /api/weather/forecast?lat=59.9139&lon=10.7522
 ```
 
-**Customize API routes** in your `.env`:
+These routes are public and have no rate limit, so anyone who finds them can send requests to MET Norway and Nominatim as your application. To throttle or protect them, leave them off and register the controller in your own routes:
+
+```php
+// routes/web.php
+use Ekstremedia\LaravelYr\Http\Controllers\WeatherController;
+
+Route::middleware('throttle:60,1')->get('/api/weather/current', [WeatherController::class, 'current']);
+```
+
+**Customize the package's API routes** in your `.env`:
 ```env
-# Disable API routes entirely
-YR_API_ROUTES=false
+# Turn them on
+YR_API_ROUTES=true
 
 # Customize route prefix (default: api/weather)
 YR_API_ROUTE_PREFIX=weather
@@ -267,17 +288,17 @@ The config file (`config/yr.php`) has these settings:
 
 ```php
 return [
-    // Required: User agent for MET Norway API
-    'user_agent' => env('YR_USER_AGENT', 'YourApp/1.0 (contact@example.com)'),
+    // Required, with no default: your application's name and contact
+    'user_agent' => env('YR_USER_AGENT'),
 
     // Cache duration in seconds
     'cache_ttl' => env('YR_CACHE_TTL', 3600),
 
-    // Enable/disable demo page at /yr
-    'enable_demo_route' => env('YR_DEMO_ROUTE', true),
+    // Demo page at /yr, off by default
+    'enable_demo_route' => env('YR_DEMO_ROUTE', false),
 
-    // Enable/disable API routes
-    'enable_api_routes' => env('YR_API_ROUTES', true),
+    // API routes, off by default
+    'enable_api_routes' => env('YR_API_ROUTES', false),
 
     // Customize API route prefix (default: 'api/weather')
     'api_route_prefix' => env('YR_API_ROUTE_PREFIX', 'api/weather'),

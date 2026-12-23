@@ -3,6 +3,7 @@
 namespace Ekstremedia\LaravelYr\Services;
 
 use Carbon\Carbon;
+use Ekstremedia\LaravelYr\Support\UserAgent;
 use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\GuzzleException;
@@ -37,9 +38,9 @@ class YrWeatherService
      *                                every few minutes, so this is intentionally much shorter than
      *                                the locationforecast $cacheTtl.
      */
-    public function __construct(string $userAgent, int $cacheTtl = 3600, ?ClientInterface $client = null, int $nowcastCacheTtl = 300)
+    public function __construct(?string $userAgent, int $cacheTtl = 3600, ?ClientInterface $client = null, int $nowcastCacheTtl = 300)
     {
-        $this->userAgent = $userAgent;
+        $this->userAgent = UserAgent::ensure($userAgent);
         $this->cacheTtl = $cacheTtl;
         $this->nowcastCacheTtl = $nowcastCacheTtl;
         $this->client = $client ?? new Client([
