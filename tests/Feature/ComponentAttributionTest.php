@@ -1,5 +1,11 @@
 <?php
 
+use Ekstremedia\LaravelYr\Tests\Support\FakeApis;
+
+beforeEach(function () {
+    FakeApis::sunrise();
+});
+
 it('demo route includes proper licensing attribution', function () {
     config(['yr.enable_demo_route' => true]);
 

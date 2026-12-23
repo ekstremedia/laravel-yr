@@ -1,7 +1,14 @@
 {
     "name": "ekstremedia/laravel-yr",
     "description": "A lightweight Laravel package for integrating weather data from Yr (api.met.no)",
-    "keywords": ["laravel", "weather", "yr", "met.no", "norway", "forecast"],
+    "keywords": [
+        "laravel",
+        "weather",
+        "yr",
+        "met.no",
+        "norway",
+        "forecast"
+    ],
     "type": "library",
     "license": "MIT",
     "homepage": "https://github.com/ekstremedia/laravel-yr",
@@ -16,15 +23,15 @@
         "source": "https://github.com/ekstremedia/laravel-yr"
     },
     "require": {
-        "php": "^8.2",
-        "illuminate/support": "^10.0|^11.0|^12.0|^13.0",
-        "guzzlehttp/guzzle": "^7.0"
+        "php": "^8.3",
+        "guzzlehttp/guzzle": "^7.8.2|^8.0",
+        "illuminate/support": "^12.0|^13.0"
     },
     "require-dev": {
-        "laravel/pint": "^1.13",
-        "pestphp/pest": "^2.0|^3.0",
-        "pestphp/pest-plugin-laravel": "^2.0|^3.0",
-        "orchestra/testbench": "^8.0|^9.0"
+        "laravel/pint": "^1.24",
+        "orchestra/testbench": "^10.0|^11.0",
+        "pestphp/pest": "^4.4.1|^5.0",
+        "pestphp/pest-plugin-laravel": "^4.1|^5.0"
     },
     "autoload": {
         "psr-4": {
@@ -50,10 +57,9 @@
         }
     },
     "config": {
+        "sort-packages": true,
         "allow-plugins": {
             "pestphp/pest-plugin": true
         }
-    },
-    "minimum-stability": "dev",
-    "prefer-stable": true
+    }
 }

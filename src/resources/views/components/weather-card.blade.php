@@ -80,9 +80,12 @@
             </div>
 
             <div class="weather-footer">
-                <div class="weather-time">
-                    Updated {{ \Carbon\Carbon::parse($weather['time'])->diffForHumans() }}
-                </div>
+                @if($updatedAt)
+                    <div class="weather-time">
+                        Updated {{ \Carbon\Carbon::parse($updatedAt)->diffForHumans() }}
+                    </div>
+                @endif
+                <p class="yr-attribution">Data from <a href="https://www.met.no/" target="_blank" rel="noopener">The Norwegian Meteorological Institute (MET Norway)</a></p>
             </div>
         </div>
     @else
@@ -92,6 +95,7 @@
     @endif
 </div>
 
+@once
 <style>
     .yr-weather-card {
         background: linear-gradient(135deg,
@@ -274,6 +278,17 @@
         border-top: 1px solid rgba(255, 255, 255, 0.1);
     }
 
+    .yr-weather-card .yr-attribution {
+        margin: 0;
+        text-align: center;
+        font-size: 0.75rem;
+        color: rgba(255, 255, 255, 0.5);
+    }
+
+    .yr-weather-card .yr-attribution a {
+        color: rgba(255, 255, 255, 0.7);
+    }
+
     .weather-time {
         text-align: center;
         font-size: 0.8rem;
@@ -410,3 +425,4 @@
         }
     }
 </style>
+@endonce

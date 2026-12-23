@@ -135,20 +135,23 @@ class WeatherController extends Controller
      */
     public function sun(Request $request): JsonResponse
     {
+        $day = $this->resolveDay($request);
+
+        if (isset($day['error'])) {
+            return response()->json($day, 400);
+        }
+
         $location = $this->resolveLocation($request, includeAltitude: false);
 
         if (isset($location['error'])) {
             return response()->json($location, $location['status'] ?? 400);
         }
 
-        $date = $request->get('date'); // Optional, defaults to today
-        $offset = (int) $request->get('offset', 0); // Timezone offset in hours
-
         $sunData = $this->sunService->getSunData(
             $location['latitude'],
             $location['longitude'],
-            $date,
-            $offset
+            $day['date'],
+            $day['offset']
         );
 
         if (! $sunData) {
@@ -181,20 +184,23 @@ class WeatherController extends Controller
      */
     public function moon(Request $request): JsonResponse
     {
+        $day = $this->resolveDay($request);
+
+        if (isset($day['error'])) {
+            return response()->json($day, 400);
+        }
+
         $location = $this->resolveLocation($request, includeAltitude: false);
 
         if (isset($location['error'])) {
             return response()->json($location, $location['status'] ?? 400);
         }
 
-        $date = $request->get('date'); // Optional, defaults to today
-        $offset = (int) $request->get('offset', 0); // Timezone offset in hours
-
         $moonData = $this->moonService->getMoonData(
             $location['latitude'],
             $location['longitude'],
-            $date,
-            $offset
+            $day['date'],
+            $day['offset']
         );
 
         if (! $moonData) {
@@ -216,6 +222,26 @@ class WeatherController extends Controller
                 ],
             ],
         ]);
+    }
+
+    /**
+     * The optional `date` (Y-m-d, default today) and `offset` (whole hours from UTC, default 0).
+     */
+    private function resolveDay(Request $request): array
+    {
+        $validator = Validator::make($request->all(), [
+            'date' => 'nullable|date_format:Y-m-d',
+            'offset' => 'nullable|integer|between:-12,14',
+        ]);
+
+        if ($validator->fails()) {
+            return [
+                'error' => 'Invalid date or offset',
+                'message' => $validator->errors()->first(),
+            ];
+        }
+
+        return ['date' => $request->input('date'), 'offset' => (int) $request->input('offset')];
     }
 
     /**
@@ -250,7 +276,7 @@ class WeatherController extends Controller
             ];
 
             if ($includeAltitude) {
-                $result['altitude'] = $request->has('altitude') ? (int) $request->get('altitude') : null;
+                $result['altitude'] = $request->filled('altitude') ? (int) $request->get('altitude') : null;
             }
 
             return $result;
@@ -293,7 +319,7 @@ class WeatherController extends Controller
             ];
 
             if ($includeAltitude) {
-                $result['altitude'] = $request->has('altitude') ? (int) $request->get('altitude') : null;
+                $result['altitude'] = $request->filled('altitude') ? (int) $request->get('altitude') : null;
             }
 
             return $result;

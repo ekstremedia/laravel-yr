@@ -9,6 +9,9 @@ class WeatherCard extends Component
 {
     public ?array $weather;
 
+    /** When MET last updated the forecast. */
+    public ?string $updatedAt;
+
     public string $location;
 
     public YrWeatherService $weatherService;
@@ -19,7 +22,9 @@ class WeatherCard extends Component
         string $location = 'Unknown Location'
     ) {
         $this->weatherService = app(YrWeatherService::class);
-        $this->weather = $this->weatherService->getCurrentWeather($latitude, $longitude);
+        $forecast = $this->weatherService->getForecast($latitude, $longitude);
+        $this->weather = $forecast['timeseries'][0] ?? null;
+        $this->updatedAt = $forecast['updated_at'] ?? null;
         $this->location = $location;
     }
 

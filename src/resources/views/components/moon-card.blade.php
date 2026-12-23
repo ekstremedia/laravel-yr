@@ -17,9 +17,10 @@
     <div class="moon-body">
         <div class="moon-phase-info">
             <div class="phase-visual">
-                <div class="moon-circle">
-                    <div class="moon-shadow" style="--phase: {{ $moonData['moon_phase'] ?? 0 }}deg;"></div>
-                </div>
+                <svg class="moon-circle" viewBox="-1 -1 2 2" role="img" aria-label="{{ $moonData['phase_name'] }}">
+                    <circle r="1" class="moon-dark"/>
+                    <path d="{{ $litPath() }}" class="moon-lit"/>
+                </svg>
                 <div class="phase-details">
                     <span class="phase-name">{{ $moonData['phase_name'] }}</span>
                     <span class="phase-degree">{{ round($moonData['moon_phase'] ?? 0, 1) }}°</span>
@@ -36,7 +37,7 @@
                 </svg>
                 <div class="time-info">
                     <span class="time-label">Moonrise</span>
-                    <span class="time-value">{{ \Carbon\Carbon::parse($moonData['moonrise']['time'])->format('H:i') }}</span>
+                    <span class="time-value">{{ $clock($moonData['moonrise']['time']) }}</span>
                     <span class="azimuth">{{ round($moonData['moonrise']['azimuth'], 1) }}°</span>
                 </div>
             </div>
@@ -50,7 +51,7 @@
                 </svg>
                 <div class="time-info">
                     <span class="time-label">Moonset</span>
-                    <span class="time-value">{{ \Carbon\Carbon::parse($moonData['moonset']['time'])->format('H:i') }}</span>
+                    <span class="time-value">{{ $clock($moonData['moonset']['time']) }}</span>
                     <span class="azimuth">{{ round($moonData['moonset']['azimuth'], 1) }}°</span>
                 </div>
             </div>
@@ -66,7 +67,7 @@
                 </svg>
                 <div class="detail-info">
                     <span class="detail-label">High Moon</span>
-                    <span class="detail-value">{{ \Carbon\Carbon::parse($moonData['high_moon']['time'])->format('H:i') }}</span>
+                    <span class="detail-value">{{ $clock($moonData['high_moon']['time']) }}</span>
                     <span class="detail-sub">{{ round($moonData['high_moon']['elevation'], 1) }}° elevation</span>
                 </div>
             </div>
@@ -81,7 +82,8 @@
     </div>
 </div>
 
-<style scoped>
+@once
+<style>
 .moon-card {
     background: linear-gradient(135deg, rgba(30, 27, 75, 0.85) 0%, rgba(20, 30, 48, 0.85) 100%);
     backdrop-filter: blur(10px);
@@ -154,27 +156,18 @@
 }
 
 .moon-circle {
-    position: relative;
     width: 120px;
     height: 120px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #f3f4f6 0%, #d1d5db 100%);
-    box-shadow:
-        0 0 20px rgba(167, 139, 250, 0.3),
-        inset 0 0 10px rgba(0, 0, 0, 0.2);
-    overflow: hidden;
+    box-shadow: 0 0 20px rgba(167, 139, 250, 0.3);
 }
 
-.moon-shadow {
-    position: absolute;
-    top: 0;
-    right: 0;
-    width: 50%;
-    height: 100%;
-    background: linear-gradient(90deg, rgba(30, 27, 75, 0.9) 0%, rgba(30, 27, 75, 0.6) 100%);
-    transform-origin: left center;
-    transform: rotate(var(--phase));
-    transition: transform 0.5s ease;
+.moon-dark {
+    fill: #2b2858;
+}
+
+.moon-lit {
+    fill: #e5e7eb;
 }
 
 .phase-details {
@@ -381,12 +374,14 @@
     }
 }
 </style>
+@endonce
 @else
 <div class="moon-card-error">
     <p>Unable to load moon data. Please try again later.</p>
 </div>
 
-<style scoped>
+@once
+<style>
 .moon-card-error {
     background: rgba(239, 68, 68, 0.1);
     border: 1px solid rgba(239, 68, 68, 0.3);
@@ -401,4 +396,5 @@
     margin: 0;
 }
 </style>
+@endonce
 @endif

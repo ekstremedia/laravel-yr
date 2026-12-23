@@ -1,28 +1,18 @@
 <?php
 
 use Ekstremedia\LaravelYr\Services\SunService;
+use Ekstremedia\LaravelYr\Tests\Support\FakeApis;
+use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
+    FakeApis::sunrise();
     $this->service = new SunService;
 });
 
-it('can be instantiated', function () {
-    expect($this->service)->toBeInstanceOf(SunService::class);
-});
+it('asks MET with at most 4 decimals', function () {
+    expect($this->service->getSunData(59.91398765, 10.75223456))->toHaveKeys(['sunrise', 'sunset', 'solar_noon']);
 
-it('truncates coordinates to 4 decimals', function () {
-    // Sun data should accept coordinates with many decimals
-    // and truncate them to 4 decimals as required by MET.no
-    $data = $this->service->getSunData(59.91398765, 10.75223456);
-
-    // If data is fetched, coordinates should be truncated
-    if ($data) {
-        expect($data)->toBeArray();
-        // The service truncates internally, so we just verify data structure
-        expect($data)->toHaveKeys(['sunrise', 'sunset', 'solar_noon']);
-    }
-
-    expect(true)->toBeTrue();
+    Http::assertSent(fn ($request) => $request['lat'] == '59.914' && $request['lon'] == '10.7522');
 });
 
 it('formats time correctly', function () {
@@ -43,30 +33,8 @@ it('handles null time in formatTime', function () {
     expect($formatted)->toBeNull();
 });
 
-it('accepts valid date parameter', function () {
-    // Should accept date in Y-m-d format
-    try {
-        $data = $this->service->getSunData(60.0, 10.0, '2025-12-25');
-        expect(true)->toBeTrue();
-    } catch (Exception $e) {
-        // Network errors are okay for this test
-        if (! str_contains($e->getMessage(), 'HTTP') && ! str_contains($e->getMessage(), 'timeout')) {
-            throw $e;
-        }
-        expect(true)->toBeTrue();
-    }
-});
+it('asks for the date and offset it is given', function () {
+    $this->service->getSunData(60.0, 10.0, '2026-12-25', 2);
 
-it('accepts timezone offset parameter', function () {
-    // Should accept offset in hours
-    try {
-        $data = $this->service->getSunData(60.0, 10.0, null, 2);
-        expect(true)->toBeTrue();
-    } catch (Exception $e) {
-        // Network errors are okay for this test
-        if (! str_contains($e->getMessage(), 'HTTP') && ! str_contains($e->getMessage(), 'timeout')) {
-            throw $e;
-        }
-        expect(true)->toBeTrue();
-    }
+    Http::assertSent(fn ($request) => $request['date'] === '2026-12-25' && $request['offset'] === '+02:00');
 });

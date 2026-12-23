@@ -42,20 +42,23 @@ it('validates altitude range', function () {
 it('accepts valid coordinates', function () {
     $response = $this->get('/api/weather/current?lat=59.9139&lon=10.7522');
 
-    // May return 500 if API is unavailable, but should not return validation errors
-    expect($response->status())->not->toBe(400);
+    $response->assertOk()->assertJsonPath('success', true);
 });
 
 it('accepts valid altitude parameter', function () {
     $response = $this->get('/api/weather/current?lat=59.9139&lon=10.7522&altitude=90');
 
-    // May return 500 if API is unavailable, but should not return validation errors
-    expect($response->status())->not->toBe(400);
+    $response->assertOk()->assertJsonPath('success', true);
 });
 
 it('handles forecast endpoint', function () {
     $response = $this->get('/api/weather/forecast?lat=59.9139&lon=10.7522');
 
-    // May return 500 if API is unavailable, but should not return validation errors
-    expect($response->status())->not->toBe(400);
+    $response->assertOk()->assertJsonPath('success', true);
+});
+
+it('treats an empty altitude as none', function () {
+    $this->get('/api/weather/current?lat=59.9139&lon=10.7522&altitude=')
+        ->assertOk()
+        ->assertJsonPath('data.location.altitude', null);
 });

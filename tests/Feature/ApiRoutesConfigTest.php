@@ -36,25 +36,13 @@ function fakeYrWeatherService(): void
     app()->instance(YrWeatherService::class, new YrWeatherService('test-agent', 3600, $client));
 }
 
-it('api routes are enabled by default', function () {
+it('api routes are registered when enabled', function () {
     config(['yr.enable_api_routes' => true]);
 
     $response = $this->get('/api/weather/current?lat=60&lon=10');
 
     // Should not be 404 (route exists)
     expect($response->status())->not->toBe(404);
-});
-
-it('api routes can be disabled via config', function () {
-    config(['yr.enable_api_routes' => false]);
-
-    // Need to reload routes after config change
-    // In a real app, this would be handled by the service provider
-    $response = $this->get('/api/weather/current?lat=60&lon=10');
-
-    // When disabled, routes should not exist
-    // Note: In test environment, routes are already loaded, so this tests the config value
-    expect(config('yr.enable_api_routes'))->toBe(false);
 });
 
 it('api current endpoint is accessible when enabled', function () {

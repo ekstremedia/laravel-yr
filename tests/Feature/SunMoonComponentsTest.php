@@ -1,7 +1,14 @@
 <?php
 
+use Ekstremedia\LaravelYr\Tests\Support\FakeApis;
 use Ekstremedia\LaravelYr\View\Components\MoonCard;
 use Ekstremedia\LaravelYr\View\Components\SunriseCard;
+use Illuminate\Http\Client\Factory;
+use Illuminate\Support\Facades\Http;
+
+beforeEach(function () {
+    FakeApis::sunrise();
+});
 
 it('sunrise card component can be instantiated', function () {
     $component = new SunriseCard(
@@ -20,19 +27,14 @@ it('sunrise card component renders without errors', function () {
     $view = $this->blade('<x-yr-sunrise-card :latitude="59.9139" :longitude="10.7522" location="Oslo, Norway" />');
     $output = (string) $view;
 
-    // Component should render either success state or error state
-    expect($output)->toMatch('/(Sunrise & Sunset|Unable to load sunrise data)/');
+    expect($output)->toContain('Sunrise & Sunset', '08:56', '13:41');
 });
 
 it('sunrise card component includes attribution', function () {
     $view = $this->blade('<x-yr-sunrise-card :latitude="59.9139" :longitude="10.7522" location="Oslo" />');
     $output = (string) $view;
 
-    // Should have attribution in success state, or error message in error state
-    $hasAttribution = str_contains($output, 'Norwegian Meteorological Institute');
-    $hasError = str_contains($output, 'Unable to load sunrise data');
-
-    expect($hasAttribution || $hasError)->toBeTrue();
+    expect($output)->toContain('Norwegian Meteorological Institute');
 });
 
 it('moon card component can be instantiated', function () {
@@ -52,19 +54,14 @@ it('moon card component renders without errors', function () {
     $view = $this->blade('<x-yr-moon-card :latitude="59.9139" :longitude="10.7522" location="Oslo, Norway" />');
     $output = (string) $view;
 
-    // Component should render either success state or error state
-    expect($output)->toMatch('/(Moon Phase|Unable to load moon data)/');
+    expect($output)->toContain('Moon Phase', 'Full Moon', '12:10');
 });
 
 it('moon card component includes attribution', function () {
     $view = $this->blade('<x-yr-moon-card :latitude="59.9139" :longitude="10.7522" location="Oslo" />');
     $output = (string) $view;
 
-    // Should have attribution in success state, or error message in error state
-    $hasAttribution = str_contains($output, 'Norwegian Meteorological Institute');
-    $hasError = str_contains($output, 'Unable to load moon data');
-
-    expect($hasAttribution || $hasError)->toBeTrue();
+    expect($output)->toContain('Norwegian Meteorological Institute');
 });
 
 it('sunrise card accepts date parameter', function () {
@@ -88,3 +85,13 @@ it('moon card accepts date parameter', function () {
 
     expect($component->date)->toBe('2025-12-25');
 });
+
+it('says so when MET cannot be reached', function (string $card, string $message) {
+    Http::swap(new Factory);
+    Http::fake(['*' => Http::response('', 503)]);
+
+    expect((string) $this->blade("<x-yr-{$card}-card :latitude=\"60\" :longitude=\"10\" />"))->toContain($message);
+})->with([
+    'sunrise' => ['sunrise', 'Unable to load sunrise data'],
+    'moon' => ['moon', 'Unable to load moon data'],
+]);

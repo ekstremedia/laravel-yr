@@ -2,23 +2,9 @@
 
 namespace Ekstremedia\LaravelYr\Services;
 
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
-
-class SunService
+/** Sunrise and sunset, from MET's Sunrise 3.0. */
+class SunService extends SunriseApiService
 {
-    private string $baseUrl = 'https://api.met.no/weatherapi/sunrise/3.0';
-
-    private string $userAgent;
-
-    private int $cacheTtl;
-
-    public function __construct()
-    {
-        $this->userAgent = config('yr.user_agent', 'Laravel-Yr/1.0 (contact@example.com)');
-        $this->cacheTtl = config('yr.cache_ttl', 3600);
-    }
-
     /**
      * Get sunrise/sunset data for given coordinates and date
      *
@@ -29,74 +15,7 @@ class SunService
      */
     public function getSunData(float $latitude, float $longitude, ?string $date = null, int $offset = 0): ?array
     {
-        // Truncate coordinates to 4 decimals as required by MET.no
-        $latitude = round($latitude, 4);
-        $longitude = round($longitude, 4);
-
-        // Use today's date if not specified
-        if (! $date) {
-            $date = now()->format('Y-m-d');
-        }
-
-        $cacheKey = "yr_sun_{$latitude}_{$longitude}_{$date}_{$offset}";
-
-        $cached = Cache::get($cacheKey);
-
-        if (is_array($cached)) {
-            return $cached;
-        }
-
-        try {
-            $params = [
-                'lat' => $latitude,
-                'lon' => $longitude,
-            ];
-
-            // Only add date if specified
-            if ($date) {
-                $params['date'] = $date;
-            }
-
-            // Only add offset if non-zero
-            if ($offset !== 0) {
-                $params['offset'] = sprintf('%+03d:00', $offset);
-            }
-
-            $response = Http::withHeaders([
-                'User-Agent' => $this->userAgent,
-            ])
-                ->timeout(10)
-                ->get("{$this->baseUrl}/sun", $params);
-
-            if (! $response->successful()) {
-                \Log::error('SunService API failed', [
-                    'status' => $response->status(),
-                    'body' => $response->body(),
-                    'url' => "{$this->baseUrl}/sun",
-                    'params' => ['lat' => $latitude, 'lon' => $longitude, 'date' => $date, 'offset' => $offset],
-                ]);
-
-                return null;
-            }
-
-            $formatted = $this->formatSunData($response->json());
-
-            // Cache the formatted answer until MET's Expires time (at least 60 seconds), or
-            // for cache_ttl when MET sends none. A failed request is never cached.
-            $expires = $response->hasHeader('Expires') ? strtotime($response->header('Expires')) : false;
-            $ttl = $expires !== false ? max($expires - time(), 60) : $this->cacheTtl;
-
-            Cache::put($cacheKey, $formatted, $ttl);
-
-            return $formatted;
-        } catch (\Exception $e) {
-            \Log::error('SunService exception', [
-                'message' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-            ]);
-
-            return null;
-        }
+        return $this->fetch('sun', $latitude, $longitude, $date, $offset, fn (array $data): array => $this->formatSunData($data));
     }
 
     /**
@@ -153,22 +72,6 @@ class SunService
                 'minutes' => $diff->i,
                 'total_minutes' => ($diff->h * 60) + $diff->i,
             ];
-        } catch (\Exception $e) {
-            return null;
-        }
-    }
-
-    /**
-     * Format time to human-readable format
-     */
-    public function formatTime(?string $time, string $format = 'H:i'): ?string
-    {
-        if (! $time) {
-            return null;
-        }
-
-        try {
-            return (new \DateTime($time))->format($format);
         } catch (\Exception $e) {
             return null;
         }

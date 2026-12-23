@@ -2,27 +2,24 @@
 
 namespace Ekstremedia\LaravelYr\Services;
 
+use Ekstremedia\LaravelYr\Support\UserAgent;
 use GuzzleHttp\Client;
+use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Support\Facades\Cache;
 
 class GeocodingService
 {
-    private Client $client;
-
-    private string $userAgent;
+    private ClientInterface $client;
 
     private const NOMINATIM_URL = 'https://nominatim.openstreetmap.org';
 
-    public function __construct(string $userAgent)
+    /**
+     * @param  ClientInterface|null  $client  Inject a client to test without hitting Nominatim.
+     */
+    public function __construct(private ?string $userAgent, ?ClientInterface $client = null)
     {
-        $this->userAgent = $userAgent;
-        $this->client = new Client([
-            'base_uri' => self::NOMINATIM_URL,
-            'headers' => [
-                'User-Agent' => $this->userAgent,
-            ],
-        ]);
+        $this->client = $client ?? new Client(['base_uri' => self::NOMINATIM_URL]);
     }
 
     /**
@@ -32,39 +29,22 @@ class GeocodingService
      */
     public function geocode(string $address): ?array
     {
-        $cacheKey = 'geocode_'.md5($address);
+        $userAgent = UserAgent::ensure($this->userAgent);
 
-        return Cache::remember($cacheKey, 86400 * 7, function () use ($address) {
-            try {
-                $response = $this->client->get('/search', [
-                    'query' => [
-                        'q' => $address,
-                        'format' => 'json',
-                        'limit' => 1,
-                        'addressdetails' => 1,
-                    ],
-                ]);
+        return Cache::remember('geocode_'.md5($address), 86400 * 7, function () use ($address, $userAgent) {
+            $result = $this->lookUp('/search', ['q' => $address, 'limit' => 1], $userAgent)[0] ?? null;
 
-                $data = json_decode($response->getBody()->getContents(), true);
-
-                if (empty($data)) {
-                    return;
-                }
-
-                $result = $data[0];
-
-                // Truncate to max 4 decimals per MET API TOS
-                return [
-                    'latitude' => round((float) $result['lat'], 4),
-                    'longitude' => round((float) $result['lon'], 4),
-                    'display_name' => $result['display_name'],
-                    'address' => $result['address'] ?? [],
-                ];
-            } catch (GuzzleException $e) {
-                report($e);
-
-                return;
+            if ($result === null) {
+                return null;
             }
+
+            // Truncate to max 4 decimals per MET API TOS
+            return [
+                'latitude' => round((float) $result['lat'], 4),
+                'longitude' => round((float) $result['lon'], 4),
+                'display_name' => $result['display_name'],
+                'address' => $result['address'] ?? [],
+            ];
         });
     }
 
@@ -73,34 +53,42 @@ class GeocodingService
      */
     public function reverseGeocode(float $latitude, float $longitude): ?array
     {
-        $cacheKey = "reverse_geocode_{$latitude}_{$longitude}";
+        $userAgent = UserAgent::ensure($this->userAgent);
 
-        return Cache::remember($cacheKey, 86400 * 7, function () use ($latitude, $longitude) {
-            try {
-                $response = $this->client->get('/reverse', [
-                    'query' => [
-                        'lat' => $latitude,
-                        'lon' => $longitude,
-                        'format' => 'json',
-                        'addressdetails' => 1,
-                    ],
-                ]);
+        return Cache::remember("reverse_geocode_{$latitude}_{$longitude}", 86400 * 7, function () use ($latitude, $longitude, $userAgent) {
+            $data = $this->lookUp('/reverse', ['lat' => $latitude, 'lon' => $longitude], $userAgent);
 
-                $data = json_decode($response->getBody()->getContents(), true);
-
-                if (empty($data)) {
-                    return;
-                }
-
-                return [
-                    'display_name' => $data['display_name'],
-                    'address' => $data['address'] ?? [],
-                ];
-            } catch (GuzzleException $e) {
-                report($e);
-
-                return;
+            if (! isset($data['display_name'])) {
+                return null;
             }
+
+            return [
+                'display_name' => $data['display_name'],
+                'address' => $data['address'] ?? [],
+            ];
         });
+    }
+
+    /**
+     * What Nominatim answers, or null when it cannot be reached.
+     *
+     * @param  array<string, mixed>  $query
+     */
+    private function lookUp(string $path, array $query, string $userAgent): ?array
+    {
+        try {
+            $response = $this->client->request('GET', $path, [
+                'query' => $query + ['format' => 'json', 'addressdetails' => 1],
+                'headers' => ['User-Agent' => $userAgent],
+            ]);
+
+            $data = json_decode((string) $response->getBody(), true);
+
+            return is_array($data) ? $data : null;
+        } catch (GuzzleException $e) {
+            report($e);
+
+            return null;
+        }
     }
 }

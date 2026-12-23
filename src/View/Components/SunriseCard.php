@@ -7,6 +7,8 @@ use Illuminate\View\Component;
 
 class SunriseCard extends Component
 {
+    use ShowsLocalTimes;
+
     public ?array $sunData = null;
 
     public function __construct(
@@ -14,10 +16,10 @@ class SunriseCard extends Component
         public float $longitude,
         public ?string $location = null,
         public ?string $date = null,
-        public int $offset = 0
+        public ?int $offset = null
     ) {
         $sunService = app(SunService::class);
-        $this->sunData = $sunService->getSunData($latitude, $longitude, $date, $offset);
+        $this->sunData = $sunService->getSunData($latitude, $longitude, $date, $this->metOffset());
     }
 
     public function render()

@@ -2,16 +2,12 @@
 
 Get weather data from [Yr (MET Norway)](https://api.met.no/) in your Laravel apps. Simple, cached, and ready to use.
 
+Requires PHP 8.3 or newer and Laravel 12 or 13. Coming from 1.x? See [Upgrading](#upgrading-from-1x).
+
 ## Installation
 
 ```bash
 composer require ekstremedia/laravel-yr
-```
-
-Publish the config:
-
-```bash
-php artisan vendor:publish --tag=yr-config
 ```
 
 Add your details to `.env`:
@@ -20,70 +16,80 @@ Add your details to `.env`:
 YR_USER_AGENT="YourApp/1.0 (your.email@example.com)"
 ```
 
-> **Note:** MET Norway requires you to identify your app with contact info.
+> **Required.** Use your application's name and a way to reach you: its website or an email address of your own. MET Norway asks every application to identify itself and bans made-up identification, so there is no default. While `YR_USER_AGENT` is unset, or holds the example address above, anything that would send a request throws `MissingUserAgentException`.
 
-## Quick Start
+Publish the weather icons (recommended). Pages then link to the files; without them, each icon is written into the page:
 
-### See it in action
-
-Visit the interactive demo page:
-
-```
-http://yourapp.test/yr
+```bash
+php artisan vendor:publish --tag=yr-symbols
 ```
 
-The demo page features:
-- **Live weather display** for any location
-- **Location search** - Search by city name (e.g., "Oslo, Norway")
-- **Manual coordinates** - Enter latitude/longitude directly
-- **Real-time updates** - Weather components update as you change locations
+The configuration can be published too, with `--tag=yr-config`.
 
-**Search by location:**
-```
-http://yourapp.test/yr?location=Tokyo,Japan
+## Usage
+
+### In PHP
+
+`WeatherHelper` takes coordinates or an address:
+
+```php
+use Ekstremedia\LaravelYr\Services\WeatherHelper;
+
+$helper = app(WeatherHelper::class);
+
+// Current weather: ['current' => [...], 'location' => [...]]
+$helper->getWeatherByAddress('Oslo, Norway');
+$helper->getWeatherByCoordinates(59.9139, 10.7522, altitude: 90);
+
+// Forecast: ['forecast' => [...], 'location' => [...]]
+$helper->getForecastByAddress('Bergen, Norway');
+$helper->getForecastByCoordinates(60.39, 5.32, complete: true);
+
+// Sunrise and sunset, moon phase and rise/set
+$helper->getSunByCoordinates(59.9139, 10.7522, date: '2025-12-25', offset: 1);
+$helper->getMoonByAddress('Bergen, Norway');
 ```
 
-**Use specific coordinates:**
-```
-http://yourapp.test/yr?latitude=59.9139&longitude=10.7522&location_name=Oslo
+Each returns `null` when MET or the address lookup cannot answer.
+
+The services can be used directly too. MET's Nowcast (precipitation for the next couple of hours, Nordic countries only) is on `YrWeatherService`:
+
+```php
+use Ekstremedia\LaravelYr\Services\YrWeatherService;
+
+$weather = app(YrWeatherService::class)->getCurrentWeather(59.9139, 10.7522);
+$nowcast = app(YrWeatherService::class)->getNowcast(59.9139, 10.7522);
 ```
 
-To disable the demo route, add to your `.env`:
+### In Blade
+
+```blade
+<x-yr-weather-card :latitude="59.9139" :longitude="10.7522" location="Oslo" />
+
+<x-yr-forecast-card :latitude="59.9139" :longitude="10.7522" location="Oslo" :days="5" />
+
+<x-yr-sunrise-card :latitude="59.9139" :longitude="10.7522" location="Oslo" date="2025-12-25" />
+
+<x-yr-moon-card :latitude="59.9139" :longitude="10.7522" location="Oslo" />
+```
+
+The cards need no JavaScript and load nothing from other hosts. They show times in your application's timezone (`config('app.timezone')`). Give the sun or moon card an `offset` (whole hours from UTC) to show MET's times in that offset instead.
+
+### API routes
+
+Off by default. Turn them on in `.env`:
+
 ```env
-YR_DEMO_ROUTE=false
+YR_API_ROUTES=true
 ```
 
-### Get weather by coordinates
-
-```http
+```
 GET /api/weather/current?lat=59.9139&lon=10.7522
-```
-
-### Get weather by address
-
-```http
 GET /api/weather/current?address=Oslo,Norway
-```
-
-### Get forecast
-
-```http
-GET /api/weather/forecast?lat=59.9139&lon=10.7522
-```
-
-### Get sunrise/sunset data
-
-```http
-GET /api/weather/sun?lat=59.9139&lon=10.7522
-```
-
-### Get moon phase data
-
-```http
+GET /api/weather/forecast?lat=59.9139&lon=10.7522&altitude=90
+GET /api/weather/sun?lat=59.9139&lon=10.7522&date=2025-12-25&offset=1
 GET /api/weather/moon?lat=59.9139&lon=10.7522
 ```
-
-## Response Example
 
 ```json
 {
@@ -105,253 +111,104 @@ GET /api/weather/moon?lat=59.9139&lon=10.7522
 }
 ```
 
-## Usage
-
-### Using the Weather Helper (Recommended)
-
-The easiest way to use this package is through the `WeatherHelper` service:
+These routes are public and have no rate limit, so anyone who finds them can send requests to MET Norway and Nominatim as your application. To throttle or protect them, leave them off and register the controller in your own routes:
 
 ```php
-use Ekstremedia\LaravelYr\Services\WeatherHelper;
+// routes/web.php
+use Ekstremedia\LaravelYr\Http\Controllers\WeatherController;
 
-$helper = app(WeatherHelper::class);
-
-// Get current weather by address
-$result = $helper->getWeatherByAddress('Oslo, Norway');
-// Returns: ['current' => [...], 'location' => [...]]
-
-// Get current weather by coordinates
-$result = $helper->getWeatherByCoordinates(59.9139, 10.7522, altitude: 90);
-
-// Get forecast
-$forecast = $helper->getForecastByAddress('Bergen, Norway');
-$forecast = $helper->getForecastByCoordinates(60.39, 5.32, complete: true);
-
-// Get sun data (sunrise/sunset)
-$sun = $helper->getSunByAddress('Oslo, Norway');
-$sun = $helper->getSunByCoordinates(59.9139, 10.7522, date: '2025-12-25', offset: 1);
-
-// Get moon data (phase, rise/set)
-$moon = $helper->getMoonByAddress('Bergen, Norway');
-$moon = $helper->getMoonByCoordinates(60.39, 5.32, date: '2025-12-25', offset: 1);
+Route::middleware('throttle:60,1')->get('/api/weather/current', [WeatherController::class, 'current']);
 ```
 
-### Using API Routes
+The package's own routes can be renamed:
 
-The package automatically registers API routes (fully configurable):
-
-```
-GET /api/weather/current?lat=59.9139&lon=10.7522
-GET /api/weather/current?address=Oslo,Norway
-GET /api/weather/forecast?lat=59.9139&lon=10.7522
-```
-
-**Customize API routes** in your `.env`:
 ```env
-# Disable API routes entirely
-YR_API_ROUTES=false
-
-# Customize route prefix (default: api/weather)
-YR_API_ROUTE_PREFIX=weather
-
-# Customize endpoint names
-YR_API_CURRENT_ENDPOINT=now
+YR_API_ROUTE_PREFIX=weather        # default: api/weather
+YR_API_CURRENT_ENDPOINT=now        # default: current
 YR_API_FORECAST_ENDPOINT=predictions
 YR_API_SUN_ENDPOINT=sunrise
 YR_API_MOON_ENDPOINT=moonphase
 ```
 
-With the above config, routes become:
-- `/weather/now` (current weather)
-- `/weather/predictions` (forecast)
-- `/weather/sunrise` (sun data)
-- `/weather/moonphase` (moon data)
+### Demo page
 
-### Using Services Directly
+A page at `/yr` that shows all four cards, with a search by place or coordinates. Off by default:
 
-```php
-use Ekstremedia\LaravelYr\Services\YrWeatherService;
-
-$weather = app(YrWeatherService::class)->getCurrentWeather(59.9139, 10.7522);
-
-return view('weather', ['weather' => $weather]);
+```env
+YR_DEMO_ROUTE=true
 ```
 
-### In Blade templates
+Anyone who can reach it can send requests to MET Norway and Nominatim as your application, so keep it to local development.
 
-**Current weather:**
-```blade
-<x-yr-weather-card
-    :latitude="59.9139"
-    :longitude="10.7522"
-    location="Oslo, Norway"
-/>
-```
+## Available data
 
-**5-Day Forecast:**
-```blade
-<x-yr-forecast-card
-    :latitude="59.9139"
-    :longitude="10.7522"
-    location="Oslo"
-    :days="5"
-/>
-```
-
-**Sunrise/Sunset:**
-```blade
-<x-yr-sunrise-card
-    :latitude="59.9139"
-    :longitude="10.7522"
-    location="Oslo, Norway"
-    date="2025-12-25"
-    :offset="1"
-/>
-```
-
-**Moon Phase:**
-```blade
-<x-yr-moon-card
-    :latitude="59.9139"
-    :longitude="10.7522"
-    location="Oslo, Norway"
-    date="2025-12-25"
-    :offset="1"
-/>
-```
-
-### In JavaScript
-
-```javascript
-const response = await fetch('/api/weather/current?address=Bergen,Norway');
-const { data } = await response.json();
-
-console.log(`${data.current.temperature}°C`);
-```
-
-## Available Data
-
-### Weather Data
-
-Each weather response includes:
-
-- Temperature (actual and feels-like)
-- Wind (speed, direction, gusts)
-- Humidity and pressure
-- Cloud coverage
-- Precipitation
-- UV index
-- Weather symbol/icon code
-
-### Sun Data
-
-Sunrise/sunset responses include:
-
-- Sunrise and sunset times with azimuth
-- Solar noon and solar midnight
-- Sun elevation angles
-- Daylight duration (hours and minutes)
-
-### Moon Data
-
-Moon phase responses include:
-
-- Moon phase (degrees and name: New Moon, Waxing Crescent, etc.)
-- Moon phase emoji visualization
-- Moonrise and moonset times with azimuth
-- High moon and low moon times with elevation
+- **Weather:** temperature (actual and feels-like), wind (speed, direction, gusts), humidity, pressure, cloud coverage, precipitation, UV index (complete forecast), symbol code.
+- **Sun:** sunrise and sunset with azimuth, solar noon and midnight with elevation, daylight duration.
+- **Moon:** phase (degrees, name and emoji), moonrise and moonset with azimuth, high and low moon.
 
 ## Configuration
 
-The config file (`config/yr.php`) has these settings:
+`config/yr.php`:
 
-```php
-return [
-    // Required: User agent for MET Norway API
-    'user_agent' => env('YR_USER_AGENT', 'YourApp/1.0 (contact@example.com)'),
+| Key | Environment | Default |
+| --- | --- | --- |
+| `user_agent` | `YR_USER_AGENT` | none, required |
+| `cache_ttl` | `YR_CACHE_TTL` | `3600` |
+| `nowcast_cache_ttl` | `YR_NOWCAST_CACHE_TTL` | `300` |
+| `enable_api_routes` | `YR_API_ROUTES` | `false` |
+| `enable_demo_route` | `YR_DEMO_ROUTE` | `false` |
+| `api_route_prefix` | `YR_API_ROUTE_PREFIX` | `api/weather` |
 
-    // Cache duration in seconds
-    'cache_ttl' => env('YR_CACHE_TTL', 3600),
+The endpoint names are `api_current_endpoint`, `api_forecast_endpoint`, `api_sun_endpoint` and `api_moon_endpoint`.
 
-    // Enable/disable demo page at /yr
-    'enable_demo_route' => env('YR_DEMO_ROUTE', true),
-
-    // Enable/disable API routes
-    'enable_api_routes' => env('YR_API_ROUTES', true),
-
-    // Customize API route prefix (default: 'api/weather')
-    'api_route_prefix' => env('YR_API_ROUTE_PREFIX', 'api/weather'),
-
-    // Customize endpoint names
-    'api_current_endpoint' => env('YR_API_CURRENT_ENDPOINT', 'current'),
-    'api_forecast_endpoint' => env('YR_API_FORECAST_ENDPOINT', 'forecast'),
-    'api_sun_endpoint' => env('YR_API_SUN_ENDPOINT', 'sun'),
-    'api_moon_endpoint' => env('YR_API_MOON_ENDPOINT', 'moon'),
-];
-```
-
-Weather data is automatically cached to avoid hitting the API too often.
-
-### How caching works
-
-The package intelligently caches all API requests:
-
-- **Weather data**: Cached by coordinates and parameters until the `Expires` time MET Norway sends with each answer (forecasts typically expire within the hour). `cache_ttl` is only the fallback when MET sends no `Expires`. Sun and moon data follow the same rule. A failed request is never cached.
-- **Geocoding**: Address lookups are cached for 7 days to minimize requests to the geocoding service.
-- **Conditional requests**: Once an answer has expired, the next request sends `If-Modified-Since`; a `304 Not Modified` reuses the cached body and keeps it until the new `Expires`. The last good answer is kept for a day for this.
-
-All GET endpoints (`/api/weather/current` and `/api/weather/forecast`) benefit from this caching layer, ensuring fast responses while respecting API rate limits.
-
-## Customization
-
-Want to change how the weather cards look? Publish the views:
+To change how the cards look, publish the views and edit them in `resources/views/vendor/laravel-yr`:
 
 ```bash
 php artisan vendor:publish --tag=yr-views
 ```
 
-Then edit `resources/views/vendor/laravel-yr/components/weather-card.blade.php`.
+## Caching
 
-Want to use local weather icons? Publish the symbols:
+The package asks MET as its terms of service require:
+
+- An answer is cached until the `Expires` time MET sends with it. `cache_ttl` (or `nowcast_cache_ttl`) applies only when MET sends none.
+- After that, the next request sends `If-Modified-Since`, and a `304 Not Modified` reuses the cached answer. The last good answer is kept for a day for this.
+- A failed request is never cached.
+- Address lookups are cached for 7 days.
+
+## Upgrading from 1.x
+
+- **PHP 8.3+ and Laravel 12 or 13.** Laravel 10 and 11 no longer get security fixes.
+- **`YR_USER_AGENT` is required.** The old placeholder is refused, also when your `.env` or a published `config/yr.php` still holds it.
+- **The API routes and the demo page are off** unless `YR_API_ROUTES` or `YR_DEMO_ROUTE` is `true`. A `config/yr.php` you published earlier keeps its own defaults (`true`): set the two variables, or publish the file again with `--force`.
+- **Published views** keep working but miss the fixes. Delete them, or publish them again and redo your changes.
+- **`getSymbolUrl()` returns `null`** for a code the package has no icon for.
+- **The sun and moon cards** take `offset` as `null` by default, and then show your application's timezone instead of UTC.
+
+## Development
 
 ```bash
-php artisan vendor:publish --tag=yr-symbols
+composer install
+composer test          # Pest; never calls MET or Nominatim
+composer format:test   # Pint
 ```
 
-This copies 83 weather symbol SVGs to `public/vendor/laravel-yr/symbols`.
+## Licensing and attribution
 
-## Licensing and Attribution
-
-### Weather Data
+### Weather data
 
 All weather data is provided by [The Norwegian Meteorological Institute (MET Norway)](https://www.met.no/) and is licensed under:
 - [Norwegian Licence for Open Government Data (NLOD) 2.0](https://data.norge.no/nlod/en/2.0)
 - [Creative Commons 4.0 BY International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/)
 
-When using this package, you must provide appropriate credit to MET Norway as the source of the weather data. The package components automatically include the required attribution.
-
-**Required Attribution:**
-"Weather data from The Norwegian Meteorological Institute (MET Norway)"
+When using this package, you must credit MET Norway as the source of the weather data: "Weather data from The Norwegian Meteorological Institute (MET Norway)". The sun and moon cards and the demo page include the credit; with the weather and forecast cards, add it yourself.
 
 For more details, see [MET Norway's Licensing and Crediting Policy](https://api.met.no/doc/License).
 
-### Weather Icons
+### Weather icons
 
-The weather symbol SVG files are licensed under the [MIT License](src/resources/symbols/LICENSE).
-Copyright (c) 2015-2017 Yr.no.
+The weather symbol SVG files are licensed under the [MIT License](src/resources/symbols/LICENSE). Copyright (c) 2015-2017 Yr.no.
 
-### Package Code
+### Package code
 
-This Laravel package code is licensed under the MIT License.
-
-## Credits
-
-- Weather data: [The Norwegian Meteorological Institute (MET Norway)](https://www.met.no/)
-- Weather icons: [Yr.no](https://www.yr.no/)
-- Package developed for easy integration of Norwegian weather data in Laravel applications
-
-## License
-
-MIT License - See LICENSE file for details
-
-Note: This package's MIT license applies only to the package code itself. Weather data and icons have their own licenses as stated above.
+MIT License, see [LICENSE](LICENSE). It applies to the package code only; weather data and icons have their own licenses as stated above.

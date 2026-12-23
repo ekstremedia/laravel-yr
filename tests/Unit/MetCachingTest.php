@@ -244,6 +244,31 @@ it('never caches a failed sun request', function () {
         ->and($service->getSunData(59.2676, 10.4076, '2026-10-19')['sunrise']['time'])->toBe('2026-10-19T08:05+02:00');
 });
 
+it('revalidates expired sun and moon data with If-Modified-Since and reuses the body on a 304', function (string $service, string $method, string $body) {
+    $lastModified = 'Sun, 19 Oct 2026 09:58:00 GMT';
+    Http::fake([
+        'api.met.no/*' => Http::sequence()
+            ->push(['properties' => [$body => ['time' => '2026-10-19T08:05+00:00']]], 200, ['Expires' => httpDate(now()->addHour()), 'Last-Modified' => $lastModified])
+            ->push('', 304, ['Expires' => httpDate(now()->addHours(3))]),
+    ]);
+
+    $first = (new $service)->$method(59.2676, 10.4076, '2026-10-19');
+    $this->travel(2)->hours();
+    $second = (new $service)->$method(59.2676, 10.4076, '2026-10-19');
+
+    expect($second)->toBe($first)
+        ->and(Http::recorded()[1][0]->header('If-Modified-Since'))->toBe([$lastModified]);
+})->with([
+    'sun' => [SunService::class, 'getSunData', 'sunrise'],
+    'moon' => [MoonService::class, 'getMoonData', 'moonrise'],
+]);
+
+it('returns null when MET answers sun data with a body that is not JSON', function () {
+    Http::fake(['api.met.no/*' => Http::response('not json', 200)]);
+
+    expect((new SunService)->getSunData(59.2676, 10.4076, '2026-10-19'))->toBeNull();
+});
+
 it('returns null when MET answers with a body that is not JSON', function () {
     $history = [];
     $service = serviceAnswering([new Response(200, [], 'not json')], $history);

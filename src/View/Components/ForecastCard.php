@@ -39,6 +39,12 @@ class ForecastCard extends Component
         return view('laravel-yr::components.forecast-card');
     }
 
+    /** The icon for a symbol code, when there is one. */
+    public function icon(?string $symbolCode): ?string
+    {
+        return $symbolCode ? $this->weatherService->getSymbolUrl($symbolCode) : null;
+    }
+
     public function getDailyForecast(): array
     {
         if (! $this->forecast || empty($this->forecast['timeseries'])) {
@@ -48,7 +54,7 @@ class ForecastCard extends Component
         $daily = [];
 
         foreach ($this->forecast['timeseries'] as $entry) {
-            $time = Carbon::parse($entry['time']);
+            $time = Carbon::parse($entry['time'])->setTimezone(config('app.timezone'));
             $dateKey = $time->format('Y-m-d');
 
             if (! isset($daily[$dateKey])) {

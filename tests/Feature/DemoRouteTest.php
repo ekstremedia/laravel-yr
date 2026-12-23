@@ -1,9 +1,11 @@
 <?php
 
 use Ekstremedia\LaravelYr\Services\GeocodingService;
+use Ekstremedia\LaravelYr\Tests\Support\FakeApis;
 
 beforeEach(function () {
     config(['yr.enable_demo_route' => true]);
+    FakeApis::sunrise();
 });
 
 it('demo route renders with default location', function () {
@@ -76,13 +78,13 @@ it('demo route includes search form elements', function () {
     $response->assertSee('name="longitude"', false);
 });
 
-it('demo route uses Alpine.js for form toggle', function () {
-    $response = $this->get('/yr');
+it('demo route switches between its two search forms without a script', function () {
+    $this->get('/yr')->assertOk()
+        ->assertDontSee('<script', false)
+        ->assertSee('id="mode-location" value="location" checked', false);
 
-    $response->assertStatus(200);
-    $response->assertSee('x-data', false);
-    $response->assertSee('x-show', false);
-    $response->assertSee('alpinejs', false);
+    $this->get('/yr?latitude=60.3913&longitude=5.3221')->assertOk()
+        ->assertSee('id="mode-coordinates" value="coordinates" checked', false);
 });
 
 it('demo route renders both weather components with dynamic coordinates', function () {
