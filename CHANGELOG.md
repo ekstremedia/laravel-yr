@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0 (unreleased)
+## 2.0.0 (2026-12-23)
 
 See [Upgrading from 1.x](README.md#upgrading-from-1x).
 
@@ -27,3 +27,4 @@ See [Upgrading from 1.x](README.md#upgrading-from-1x).
 - The forecast card and the demo page need no JavaScript. Alpine.js was loaded from a CDN, which gave applications that already run it (Livewire's, for one) a second copy.
 - The weather card's "Updated" is when MET updated the forecast, not the hour it forecasts.
 - The weather and forecast cards credit MET Norway, as the data's licence requires.
+- A failed sun or moon request no longer writes the coordinates to the log. It is reported as an exception, like the other requests.
